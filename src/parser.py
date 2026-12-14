@@ -11,10 +11,62 @@ from garmin_personal_api import (
 from typing import Callable, Any
 from dotenv import load_dotenv
 import re
+import pandas as pd
 
 START_DATE = date(2024, 4, 3)
 END_DATE = date.today()
 CHUNK_SIZE = 28
+
+DAILY_COLS = [
+        'calendarDate', 'movement.steps.goal', 'movement.steps.value', 'movement.steps.distanceInMeters',
+        'movement.floorsAscended.goal', 'movement.floorsAscended.value', 'movement.floorsAscended.distanceInMeters',
+        'movement.floorsDescended.value', 'movement.floorsDescended.distanceInMeters', 'calories.burnedResting',
+        'calories.burnedActive', 'calories.burnedTotal', 'heartRate.minValue', 'heartRate.maxValue',
+        'heartRate.restingValue', 'intensityMinutes.goal', 'intensityMinutes.moderate', 'intensityMinutes.vigorous',
+        'stress.avgLevel', 'stress.maxLevel', 'stress.restProportion', 'stress.activityProportion',
+        'stress.uncategorizedProportion', 'stress.lowStressProportion', 'stress.mediumStressProportion',
+        'stress.highStressProportion', 'stress.qualifier', 'stress.totalDurationInMillis',
+        'stress.restDurationInMillis', 'stress.activityDurationInMillis', 'stress.uncategorizedDurationInMillis',
+        'stress.lowStressDurationInMillis', 'stress.mediumStressDurationInMillis', 'stress.highStressDurationInMillis',
+        'bodyBattery.minValue', 'bodyBattery.maxValue', 'bodyBattery.chargedValue', 'bodyBattery.drainedValue',
+        'bodyBattery.latestValue', 'bodyBattery.featureVersion', 'respiration.avgValue', 'respiration.maxValue',
+        'respiration.minValue', 'respiration.latestValue'
+    ]
+HRV_COLS = [
+        'calendarDate', 'weeklyAvg', 'lastNightAvg', 'lastNight5MinHigh', 'status', 'feedbackPhrase', 'createTimeStamp',
+        'baseline.lowUpper', 'baseline.balancedLow', 'baseline.balancedUpper', 'baseline.markerValue'
+    ]
+SLEEP_COLS = [
+        'calendarDate', 'sleepTimeSeconds', 'napTimeSeconds', 'sleepWindowConfirmed', 'sleepWindowConfirmationType',
+        'sleepStartTimestampLocal', 'sleepEndTimestampLocal', 'unmeasurableSleepSeconds', 'deepSleepSeconds',
+        'lightSleepSeconds', 'remSleepSeconds', 'awakeSleepSeconds', 'averageRespirationValue',
+        'lowestRespirationValue', 'highestRespirationValue', 'awakeCount', 'avgSleepStress',
+        'sleepScoreFeedback', 'sleepScoreInsight', 'sleepScorePersonalizedInsight',
+        'sleepScores.totalDuration.qualifierKey', 'sleepScores.totalDuration.optimalStart',
+        'sleepScores.totalDuration.optimalEnd', 'sleepScores.stress.qualifierKey', 'sleepScores.stress.optimalStart',
+        'sleepScores.stress.optimalEnd', 'sleepScores.awakeCount.qualifierKey', 'sleepScores.awakeCount.optimalStart',
+        'sleepScores.awakeCount.optimalEnd', 'sleepScores.overall.value', 'sleepScores.overall.qualifierKey',
+        'sleepScores.remPercentage.value', 'sleepScores.remPercentage.qualifierKey',
+        'sleepScores.remPercentage.optimalStart', 'sleepScores.remPercentage.optimalEnd',
+        'sleepScores.remPercentage.idealStartInSeconds', 'sleepScores.remPercentage.idealEndInSeconds',
+        'sleepScores.restlessness.qualifierKey', 'sleepScores.restlessness.optimalStart',
+        'sleepScores.restlessness.optimalEnd', 'sleepScores.lightPercentage.value',
+        'sleepScores.lightPercentage.qualifierKey', 'sleepScores.lightPercentage.optimalStart',
+        'sleepScores.lightPercentage.optimalEnd', 'sleepScores.lightPercentage.idealStartInSeconds',
+        'sleepScores.lightPercentage.idealEndInSeconds', 'sleepScores.deepPercentage.value',
+        'sleepScores.deepPercentage.qualifierKey', 'sleepScores.deepPercentage.optimalStart',
+        'sleepScores.deepPercentage.optimalEnd', 'sleepScores.deepPercentage.idealStartInSeconds',
+        'sleepScores.deepPercentage.idealEndInSeconds'
+    ]
+ACTI_COLS = [
+        'activityId', 'activityName', 'startTimeLocal', 'distance', 'duration', 'elapsedDuration', 'movingDuration',
+        'averageSpeed', 'calories', 'bmrCalories', 'averageHR', 'maxHR', 'steps', 'aerobicTrainingEffect',
+        'anaerobicTrainingEffect', 'lapCount', 'totalSets', 'activeSets', 'totalReps', 'trainingEffectLabel',
+        'activityTrainingLoad', 'moderateIntensityMinutes', 'vigorousIntensityMinutes', 'elevationCorrected',
+        'manualActivity', 'activityType.typeKey', 'maxSpeed', 'averageRunningCadenceInStepsPerMinute',
+        'maxRunningCadenceInStepsPerMinute', 'avgStrideLength', 'elevationGain', 'elevationLoss', 'minElevation',
+        'maxElevation', 'hrTimeInZone_1', 'hrTimeInZone_2', 'hrTimeInZone_3', 'hrTimeInZone_4', 'hrTimeInZone_5'
+    ]
 
 def generate_date_ranges(
         start_date: date,
@@ -196,3 +248,40 @@ if __name__ == "__main__":
             desc="Activities"
         )
         save_to_json(activities_data, RAW_DIR / 'activities.json')
+
+def load_raw_dataframes(
+    raw_dir: Path | str | None = None
+)-> tuple[pd.DataFrame, pd.DataFrame]:
+    if raw_dir is None:
+        raw_dir = Path(__file__).resolve().parents[1] / "data" / "raw"
+    else:
+        raw_dir = Path(raw_dir)
+
+    with open(raw_dir / 'daily.json', 'r', encoding='utf-8') as f:
+        daily_raw = json.load(f)
+
+    with open(raw_dir / 'daily_hrv.json', 'r', encoding='utf-8') as f:
+        hrv_raw = json.load(f)
+
+    with open(raw_dir / 'daily_sleep.json', 'r', encoding='utf-8') as f:
+        sleep_raw = json.load(f)
+
+    with open(raw_dir / 'activities.json', 'r', encoding='utf-8') as f:
+        acti_raw = json.load(f)
+
+    df_daily = pd.json_normalize(daily_raw)
+    df_hrv = pd.json_normalize(hrv_raw)
+    df_sleep = pd.json_normalize(sleep_raw)
+    df_acti = pd.json_normalize(acti_raw)
+
+    df_daily = df_daily[[c for c in DAILY_COLS if c in df_daily.columns]]
+    df_hrv = df_hrv[[c for c in HRV_COLS if c in df_hrv.columns]]
+    df_sleep = df_sleep[[c for c in SLEEP_COLS if c in df_sleep.columns]]
+    df_acti = df_acti[[c for c in ACTI_COLS if c in df_acti.columns]]
+
+    df_hrv = df_hrv.set_index('calendarDate').add_prefix('hrv_').reset_index()
+
+    df_daily_merged = pd.merge(df_daily, df_sleep, on='calendarDate', how='left')
+    df_daily_merged = pd.merge(df_daily_merged, df_hrv, on='calendarDate', how='left')
+
+    return df_daily_merged, df_acti
